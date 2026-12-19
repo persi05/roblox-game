@@ -39,7 +39,8 @@ jobs:
       - name: Lint scripts
         run: |
           set +e
-          selene --display-style=quiet src > selene.txt
+          # --allow-warnings: bez tego selene kończy się błędem także przy samych ostrzeżeniach
+          selene --allow-warnings --display-style=quiet src > selene.txt
           status=$?
           set -e
           cat selene.txt
@@ -55,5 +56,8 @@ jobs:
             echo "|---|---|"
             echo "| $errors | $warnings |"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ] && [ "$errors" -eq 0 ]; then
+            echo "::error::selene zakończył się kodem $status bez błędów lintu (błąd parsowania albo standardu roblox), szczegóły w logu powyżej"
+          fi
           # błędy zatrzymują CI, ostrzeżenia tylko widać w PR
           exit $status
