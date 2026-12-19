@@ -82,6 +82,7 @@ local OKNA_Z_KURSOREM = {
 	InventoryGui = "Window",
 	ChestGui = "Window",
 	SkrytkaGui = "Window",
+	MapaGui = "Window",
 }
 local playerGui = player:WaitForChild("PlayerGui")
 local function oknoOtwarte()
