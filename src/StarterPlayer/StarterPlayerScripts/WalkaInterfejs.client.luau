@@ -457,6 +457,77 @@ local function strefa(pozycja, promien, czas, kierunek, kat)
 	end)
 end
 
+---------------------------------------------------------------- zielone pole własnego ciosu
+-- WalkaKlient odpala to przy każdym ciosie: widać zasięg i szerokość ataku.
+-- Pole jedzie razem z postacią, wypełnia się do chwili trafienia, potem błyska i znika.
+local poleAtakuEv = Instance.new("BindableEvent")
+poleAtakuEv.Name = "PoleAtakuGracza"
+poleAtakuEv.Parent = script
+local KOLOR_GRACZA = Color3.fromRGB(70, 230, 100)
+
+poleAtakuEv.Event:Connect(function(promien, kat, czas)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local pomin = { kotwice }
+	for _, p in Players:GetPlayers() do if p.Character then table.insert(pomin, p.Character) end end
+	for _, w in CS:GetTagged("Wrog") do table.insert(pomin, w) end
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.RespectCanCollide = true
+	rp.FilterDescendantsInstances = pomin
+	local function polozenie()
+		local pos = root.Position
+		local hit = workspace:Raycast(pos, Vector3.new(0, -20, 0), rp)
+		local y = hit and hit.Position.Y or (pos.Y - 3)
+		local look = root.CFrame.LookVector
+		return CFrame.new(pos.X, y + 0.1, pos.Z) * CFrame.Angles(0, math.atan2(look.X, look.Z), 0)
+	end
+
+	-- budujemy wachlarz skierowany na +Z wokół (0,0,0) i przestawiamy go pod postać co klatkę
+	local wl = { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+		Material = Enum.Material.Neon, Color = KOLOR_GRACZA, Transparency = 0.72 }
+	local tlo, punkt, n = wachlarz(Vector3.zero, Vector3.zAxis, promien, kat, wl)
+	for i = 0, n - 1 do
+		local a, b = punkt(i), punkt(i + 1)
+		nowy("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+			Material = Enum.Material.Neon, Color = KOLOR_GRACZA, Transparency = 0.3,
+			Size = Vector3.new(0.35, 0.06, (b - a).Magnitude + 0.1), CFrame = CFrame.lookAt((a + b) / 2, b) }).Parent = tlo
+	end
+	wl.Transparency = 0.45
+	local wyp = wachlarz(Vector3.new(0, 0.02, 0), Vector3.zAxis, promien, kat, wl)
+	wyp.WorldPivot = CFrame.new()
+	wyp:ScaleTo(0.05)
+	local cf = polozenie()
+	tlo:PivotTo(cf)
+	wyp:PivotTo(cf)
+	tlo.Parent = kotwice
+	wyp.Parent = kotwice
+
+	local start = os.clock()
+	local POKAZ = 0.15 -- tyle zostaje po trafieniu, zanim zacznie znikać
+	local krok
+	krok = RunService.RenderStepped:Connect(function()
+		if not (tlo.Parent and root.Parent) then krok:Disconnect() return end
+		local t = os.clock() - start
+		local c = polozenie()
+		wyp:ScaleTo(math.clamp(t / math.max(czas, 0.01), 0.05, 1))
+		wyp:PivotTo(c)
+		tlo:PivotTo(c)
+		if t >= czas + POKAZ then krok:Disconnect() end
+	end)
+	task.delay(czas, function()
+		for _, mod in { tlo, wyp } do
+			for _, cz in mod:GetChildren() do
+				cz.Transparency = math.min(cz.Transparency, 0.25)
+				TweenService:Create(cz, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, POKAZ),
+					{ Transparency = 1 }):Play()
+			end
+			Debris:AddItem(mod, POKAZ + 0.35)
+		end
+	end)
+end)
+
 ---------------------------------------------------------------- zdarzenia z serwera
 efektEv.OnClientEvent:Connect(function(e)
 	if e.typ == "trafienie" then

@@ -81,7 +81,9 @@ local function build(model)
 end
 
 -- parametry pozy dla danej chwili
+local ATAK_WYDLUZENIE=1.2 -- animacja ataku 20% wolniej (zgrane z Konfig Uderzenie i ATTACK_LEN w AI)
 local function pose(rig,state,st,t)
+	if state=="Atak" then st=st/ATAK_WYDLUZENIE end
 	local chains=rig.chains
 	local lifts,sways={}, {}
 	local head={scale=Vector3.one,rot=CFrame.identity} local body={off=Vector3.zero,rot=CFrame.identity}
