@@ -112,10 +112,15 @@ local function ciach()
 	local wRuchu = hum and hum.MoveDirection.Magnitude > 0.1
 	zagraj(wRuchu and (dane.anim .. "G") or dane.anim, dane.czas)
 	atakEv:FireServer(krok)
-	-- zielone pole ciosu (rysuje WalkaInterfejs)
-	local wi = K.POLE_ATAKU_WIDOCZNE ~= false and script.Parent:FindFirstChild("WalkaInterfejs")
-	local poleEv = wi and wi:FindFirstChild("PoleAtakuGracza")
-	if poleEv then poleEv:Fire(dane.zasieg, dane.kat, dane.trafienie) end
+	-- smuga za mieczem od razu u siebie (serwer włącza ją wszystkim, patrz SmugaMiecza)
+	local bron = ch:FindFirstChildOfClass("Tool")
+	local smuga = bron and bron:FindFirstChild("Handle") and bron.Handle:FindFirstChild("SmugaCiosu")
+	if smuga then
+		smuga.Enabled = true
+		task.delay(dane.czas * 0.85, function()
+			if koniecCiosu == teraz + dane.czas then smuga.Enabled = false end
+		end)
+	end
 	ch:SetAttribute("MnoznikRuchu", K.SPOWOLNIENIE_ATAK)
 	local moj = koniecCiosu
 	task.delay(dane.czas, function()

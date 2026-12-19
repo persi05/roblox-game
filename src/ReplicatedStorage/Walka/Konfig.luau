@@ -34,7 +34,6 @@ K.COMBO = {
 	{ anim = "Cios2", mnoznik = 1.1, zasieg = 10, kat = 120, trafienie = 0.18, czas = 0.42 },
 	{ anim = "Cios3", mnoznik = 1.8, zasieg = 11, kat = 160, trafienie = 0.30, czas = 0.65 },
 }
-K.POLE_ATAKU_WIDOCZNE = true -- zielone pole ciosu pod postacią
 K.COMBO_OKNO = 0.7        -- tyle sekund po ciosie można kontynuować serię
 K.SPOWOLNIENIE_ATAK = 0.85 -- prędkość ruchu w trakcie ciosu (mnożnik); w biegu tniemy prawie bez zwalniania
 K.KRYTYK_SZANSA = 0.12
