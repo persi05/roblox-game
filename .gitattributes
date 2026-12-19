@@ -1,0 +1,16 @@
+# Skrypty i dokumenty zawsze z końcami linii LF (tak jak zapisuje je Roblox Studio),
+# żeby diffy nie pokazywały zmian w każdej linii przy pracy na Windowsie.
+* text=auto eol=lf
+*.luau text eol=lf
+*.lua text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.rbxmx text eol=lf
+*.rbxlx text eol=lf
+
+# Pliki binarne Roblox i grafika
+*.rbxl binary
+*.rbxm binary
+*.png binary
+*.jpg binary
+*.fbx binary
