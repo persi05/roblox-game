@@ -90,6 +90,79 @@ workspace.DescendantRemoving:Connect(function(obj)
 	if wpisy[obj] then usun(obj) end
 end)
 
+---------------------------------------------------------------- układ okna mapy gracza
+-- Klient (MapaController) wysyła położenie i wielkość okna mapy przez RemoteEvent MapaUklad
+-- ({ x, y, s } jako ułamki ekranu). Zapis w DataStore przy wyjściu, przy wejściu trafia
+-- do atrybutu gracza "MapaUklad" (JSON).
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+
+local ukladEv = RS:FindFirstChild("MapaUklad") or Instance.new("RemoteEvent")
+ukladEv.Name = "MapaUklad"
+ukladEv.Parent = RS
+
+local ukladStore = nil
+do
+	local ok, ds = pcall(function() return DataStoreService:GetDataStore("UstawieniaMapy_v1") end)
+	if ok then ukladStore = ds end
+end
+local uklady, zmienione, ostatniUklad = {}, {}, {}
+
+local function kluczUkladu(player) return "gracz_" .. player.UserId end
+
+local function liczba(v, min, max)
+	if type(v) == "number" and v == v then return math.clamp(v, min, max) end
+	return nil
+end
+
+local function poprawny(dane)
+	if type(dane) ~= "table" then return nil end
+	local s = liczba(dane.s, 0.2, 1)
+	if not s then return nil end
+	return { x = liczba(dane.x, 0, 1), y = liczba(dane.y, 0, 1), s = s }
+end
+
+local function wczytajUklad(player)
+	if not ukladStore then return end
+	local ok, dane = pcall(function() return ukladStore:GetAsync(kluczUkladu(player)) end)
+	dane = ok and poprawny(dane)
+	if dane and player.Parent and not zmienione[player] then
+		uklady[player] = dane
+		player:SetAttribute("MapaUklad", HttpService:JSONEncode(dane))
+	end
+end
+
+local function zapiszUklad(player)
+	local dane = uklady[player]
+	if not (ukladStore and dane and zmienione[player]) then return end
+	local ok, err = pcall(function()
+		ukladStore:UpdateAsync(kluczUkladu(player), function() return dane end)
+	end)
+	if ok then zmienione[player] = nil else warn("Mapa: nie zapisano układu okna (" .. tostring(err) .. ")") end
+end
+
+ukladEv.OnServerEvent:Connect(function(player, dane)
+	local teraz = os.clock()
+	if ostatniUklad[player] and teraz - ostatniUklad[player] < 0.2 then return end
+	ostatniUklad[player] = teraz
+	dane = poprawny(dane)
+	if not dane then return end
+	uklady[player] = dane
+	zmienione[player] = true
+end)
+
+Players.PlayerAdded:Connect(wczytajUklad)
+for _, p in Players:GetPlayers() do task.spawn(wczytajUklad, p) end
+Players.PlayerRemoving:Connect(function(player)
+	zapiszUklad(player)
+	uklady[player], zmienione[player], ostatniUklad[player] = nil, nil, nil
+end)
+game:BindToClose(function()
+	for _, p in Players:GetPlayers() do task.spawn(zapiszUklad, p) end
+	task.wait(2)
+end)
+
 -- rzadkie odświeżanie pozycji (np. skrzynia przesunięta skryptem)
 while true do
 	task.wait(10)

@@ -6,6 +6,8 @@
 -- Kółko myszy / szczypanie / przyciski +/- = zoom, przeciąganie = przesuwanie, przycisk "Ty" = wróć do gracza.
 -- Najechanie (albo dotknięcie) znacznika pokazuje jego nazwę.
 -- Przy wejściu do nowej lokacji na górze ekranu pojawia się jej nazwa.
+-- Okno: przeciągnij za pasek tytułu = przesuń, róg w prawym dole = wielkość, 2× klik w pasek = domyślnie.
+-- Układ okna zapisuje MapaSerwer (RemoteEvent MapaUklad, atrybut gracza MapaUklad).
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local CS = game:GetService("CollectionService")
@@ -14,6 +16,7 @@ local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local gui = script.Parent
@@ -26,6 +29,7 @@ local tytul = win:WaitForChild("Tytul")
 local mapy = RS:WaitForChild("MapyLokacji")
 local miejsca = RS:WaitForChild("ZnacznikiMapy")
 local akcjaMapa = RS:WaitForChild("MapaInput"):WaitForChild("Mapa")
+local ukladEv = RS:WaitForChild("MapaUklad")
 
 ---------------------------------------------------------------- ustawienia
 local ZOOM_MIN, ZOOM_MAX = 1, 6
@@ -66,13 +70,46 @@ end
 ustawPole()
 win.AttributeChanged:Connect(ustawPole)
 
--- wielkość okna: ok. połowa wysokości ekranu
-local function dopasuj()
-	local h = gui.AbsoluteSize.Y
-	skala.Scale = math.clamp(h * 0.5 / win.Size.Y.Offset, 0.6, 1.6)
+-- położenie i wielkość okna jako ułamki ekranu (pasują do każdej rozdzielczości):
+-- x, y = lewy górny róg, s = wysokość okna / wysokość ekranu; bez x, y = domyślnie po prawej
+local ROZMIAR_MIN, ROZMIAR_MAX, ROZMIAR_DOMYSLNY = 0.25, 0.95, 0.5
+local uklad = { s = ROZMIAR_DOMYSLNY }
+local ukladZmieniony = false -- gracz już coś przestawił: zapis z serwera go nie nadpisuje
+
+local function wczytajUklad()
+	if ukladZmieniony then return false end
+	local ok, dane = pcall(function() return HttpService:JSONDecode(player:GetAttribute("MapaUklad") or "") end)
+	if not (ok and type(dane) == "table" and type(dane.s) == "number") then return false end
+	uklad = {
+		s = dane.s,
+		x = type(dane.x) == "number" and dane.x or nil,
+		y = type(dane.y) == "number" and dane.y or nil,
+	}
+	return true
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(dopasuj)
-dopasuj()
+
+win.AnchorPoint = Vector2.zero
+local function zastosujUklad()
+	local ekran = gui.AbsoluteSize
+	if ekran.X <= 0 or ekran.Y <= 0 then return end
+	uklad.s = math.clamp(uklad.s or ROZMIAR_DOMYSLNY, ROZMIAR_MIN, ROZMIAR_MAX)
+	skala.Scale = ekran.Y * uklad.s / win.Size.Y.Offset
+	local w, h = win.Size.X.Offset * skala.Scale, win.Size.Y.Offset * skala.Scale
+	local x = uklad.x or (1 - (20 + w) / ekran.X)
+	local y = uklad.y or (0.5 - h / 2 / ekran.Y)
+	-- całe okno zostaje na ekranie
+	x = math.clamp(x, 0, math.max(0, 1 - w / ekran.X))
+	y = math.clamp(y, 0, math.max(0, 1 - h / ekran.Y))
+	if uklad.x then uklad.x, uklad.y = x, y end
+	win.Position = UDim2.fromScale(x, y)
+end
+wczytajUklad()
+zastosujUklad()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(zastosujUklad)
+-- zapis z serwera może przyjść chwilę po wejściu do gry
+player:GetAttributeChangedSignal("MapaUklad"):Connect(function()
+	if wczytajUklad() then zastosujUklad() end
+end)
 
 pole.ClipsDescendants = true
 tytul.Visible = true
@@ -164,6 +201,32 @@ local function przycisk(nazwa, tekst, kolejnosc)
 	b.Parent = przyciski
 	return b
 end
+-- pasek tytułu = uchwyt do przesuwania okna
+local uchwyt = Instance.new("TextButton")
+uchwyt.Name = "Uchwyt"
+uchwyt.Text = ""
+uchwyt.BackgroundTransparency = 1
+uchwyt.AutoButtonColor = false
+uchwyt.Position = UDim2.new(0, 0, 0, -8)
+uchwyt.Size = UDim2.new(0.88, 0, 0.06, 8) -- bez prawego rogu, tam jest przycisk zamknięcia
+uchwyt.ZIndex = 8
+uchwyt.Parent = win
+
+-- róg do zmiany wielkości okna (prawy dół)
+local rog = Instance.new("TextButton")
+rog.Name = "ZmianaRozmiaru"
+rog.AnchorPoint = Vector2.new(1, 1)
+rog.Position = UDim2.new(1, 0, 1, 0)
+rog.Size = UDim2.fromOffset(24, 24)
+rog.BackgroundTransparency = 1
+rog.AutoButtonColor = false
+rog.Text = "◢"
+rog.TextSize = 20
+rog.TextColor3 = ZLOTY
+rog.TextTransparency = 0.2
+rog.ZIndex = 12
+rog.Parent = win
+
 local przyciskPlus = przycisk("Plus", "+", 1)
 local przyciskMinus = przycisk("Minus", "−", 2)
 local przyciskGracz = przycisk("DoGracza", "Ty", 3)
@@ -568,6 +631,65 @@ UIS.InputEnded:Connect(function(input)
 	end
 end)
 
+-- przesuwanie i zmiana wielkości okna
+local chwyt = nil -- { input, tryb, start, x, y, s }
+local ostatnieKlikniecie = 0
+
+local function zapiszUklad()
+	ukladZmieniony = true
+	ukladEv:FireServer({ x = uklad.x, y = uklad.y, s = uklad.s })
+end
+
+local function zacznijChwyt(tryb)
+	return function(input)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+		if tryb == "przesun" then
+			local teraz = os.clock()
+			if teraz - ostatnieKlikniecie < 0.5 then
+				-- podwójne kliknięcie paska: domyślne miejsce i wielkość
+				ostatnieKlikniecie = 0
+				chwyt = nil
+				uklad = { s = ROZMIAR_DOMYSLNY }
+				zastosujUklad()
+				zapiszUklad()
+				return
+			end
+			ostatnieKlikniecie = teraz
+		end
+		chwyt = { input = input, tryb = tryb, start = naEkran(input.Position),
+			x = win.Position.X.Scale, y = win.Position.Y.Scale, s = uklad.s, ruszone = false }
+	end
+end
+uchwyt.InputBegan:Connect(zacznijChwyt("przesun"))
+rog.InputBegan:Connect(zacznijChwyt("rozmiar"))
+
+UIS.InputChanged:Connect(function(input)
+	if not chwyt then return end
+	if input ~= chwyt.input and input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+	local d = naEkran(input.Position) - chwyt.start
+	local ekran = gui.AbsoluteSize
+	chwyt.ruszone = chwyt.ruszone or d.Magnitude > 2
+	if chwyt.tryb == "przesun" then
+		uklad.x = chwyt.x + d.X / ekran.X
+		uklad.y = chwyt.y + d.Y / ekran.Y
+	else
+		-- lewy górny róg stoi w miejscu, okno rośnie w stronę kursora
+		uklad.x, uklad.y = chwyt.x, chwyt.y
+		uklad.s = chwyt.s + ((d.X + d.Y) / 2) / ekran.Y
+	end
+	zastosujUklad()
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if not chwyt then return end
+	if input == chwyt.input or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		local ruszone = chwyt.ruszone
+		chwyt = nil
+		if ruszone then zapiszUklad() end
+	end
+end)
+
 UIS.TouchPinch:Connect(function(pozycje, mnoznik, _, stan)
 	if not win.Visible or #pozycje < 2 then return end
 	local srodek = naEkran((pozycje[1] + pozycje[2]) / 2)
@@ -631,7 +753,7 @@ Players.PlayerRemoving:Connect(function() task.defer(zbudujLegende) end)
 ---------------------------------------------------------------- otwieranie
 local function ustawOtwarte(otwarte)
 	win.Visible = otwarte
-	przeciaganie, szczypanie = nil, nil
+	przeciaganie, szczypanie, chwyt = nil, nil, nil
 	podpowiedz.Visible = false
 	if otwarte then
 		sprawdzLokacje()
