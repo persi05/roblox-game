@@ -1,0 +1,19 @@
+# Kopie zapasowe i pliki tymczasowe Roblox Studio
+*.rbxl.lock
+*.rbxlx.lock
+*-autosave*.rbxl
+*-autosave*.rbxlx
+
+# Tymczasowe pliki eksportu (scripts/)
+export/*.json
+
+# Edytory i system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Sekrety (klucze Open Cloud itp.) nigdy do repo
+.env
+*.key
