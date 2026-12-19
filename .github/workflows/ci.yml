@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SELENE_VERSION: 0.33.0
+  # sha256 pliku selene-<wersja>-linux.zip z wydania na GitHubie (pole "digest" w API wydań)
+  SELENE_SHA256: 713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168
+
+jobs:
+  lint:
+    name: Luau lint (selene)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install selene
+        run: |
+          curl -sSfL -o selene.zip \
+            "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"
+          echo "${SELENE_SHA256}  selene.zip" | sha256sum --check --strict
+          unzip -q selene.zip -d "$RUNNER_TEMP/selene"
+          chmod +x "$RUNNER_TEMP/selene/selene"
+          echo "$RUNNER_TEMP/selene" >> "$GITHUB_PATH"
+          rm selene.zip
+
+      - name: Lint scripts
+        run: |
+          set +e
+          selene --display-style=quiet src > selene.txt
+          status=$?
+          set -e
+          cat selene.txt
+          # każdy wpis jako adnotacja przy linii kodu w PR
+          # format: plik:linia:kolumna: severity[reguła]: opis
+          sed -nE 's/^([^:]+):([0-9]+):([0-9]+): (error|warning)(\[[^]]+\]: .*)$/::\4 file=\1,line=\2,col=\3::\4\5/p' selene.txt
+          errors=$(grep -c ': error\[' selene.txt || true)
+          warnings=$(grep -c ': warning\[' selene.txt || true)
+          {
+            echo "### selene"
+            echo ""
+            echo "| Błędy | Ostrzeżenia |"
+            echo "|---|---|"
+            echo "| $errors | $warnings |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # błędy zatrzymują CI, ostrzeżenia tylko widać w PR
+          exit $status
