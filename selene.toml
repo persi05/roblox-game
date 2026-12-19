@@ -1,0 +1,14 @@
+# selene: linter Luau (https://kampfkarren.github.io/selene/)
+# std = "roblox" zna API Roblox (game, Instance, task, Enum...), więc wyłapie literówki
+# w nazwach i niezdefiniowane zmienne. Standard generuje się sam przy pierwszym uruchomieniu.
+std = "roblox"
+
+# Kopie zapasowe postaci i domyślne skrypty Animate od Roblox: nie nasz kod, nie lintujemy.
+exclude = [
+    "src/ServerStorage/*_Kopia/**",
+    "src/StarterPlayer/StarterCharacter/Animate.client.luau",
+]
+
+[lints]
+# Kilka instrukcji w jednej linii ("if x then return end") jest w tym kodzie celowe.
+multiple_statements = "allow"
