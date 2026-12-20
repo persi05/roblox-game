@@ -49,9 +49,10 @@ local WYGLAD = {
 	Skrzynia = { kolor = Color3.fromRGB(176, 118, 52), ksztalt = "kwadrat", opis = "Skrzynia" },
 	Skrytka = { kolor = Color3.fromRGB(80, 140, 230), ksztalt = "kwadrat", opis = "Skrytka" },
 	Teleport = { kolor = Color3.fromRGB(120, 210, 255), ksztalt = "romb", opis = "Teleport" },
+	NPC = { kolor = Color3.fromRGB(235, 200, 110), ksztalt = "kolo", opis = "NPC" },
 	Miejsce = { kolor = Color3.fromRGB(235, 235, 235), ksztalt = "kolo", opis = "Miejsce" },
 }
-local KOLEJNOSC_LEGENDY = { "Skrzynia", "Skrytka", "Teleport", "Miejsce" }
+local KOLEJNOSC_LEGENDY = { "Skrzynia", "Skrytka", "Teleport", "NPC", "Miejsce" }
 
 ---------------------------------------------------------------- układ okna
 -- Tab domyślnie pokazuje listę graczy Robloxa – wyłączamy ją, Tab otwiera mapę
@@ -210,22 +211,111 @@ uchwyt.AutoButtonColor = false
 uchwyt.Position = UDim2.new(0, 0, 0, -8)
 uchwyt.Size = UDim2.new(0.88, 0, 0.06, 8) -- bez prawego rogu, tam jest przycisk zamknięcia
 uchwyt.ZIndex = 8
+uchwyt.BackgroundColor3 = ZLOTY
 uchwyt.Parent = win
+do
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 6)
+	c.Parent = uchwyt
+end
+
+-- widoczna ikonka "przesuń" po lewej stronie paska
+local ikonaPrzesun = Instance.new("TextLabel")
+ikonaPrzesun.Name = "IkonaPrzesun"
+ikonaPrzesun.BackgroundTransparency = 1
+ikonaPrzesun.AnchorPoint = Vector2.new(0, 0.5)
+ikonaPrzesun.Position = UDim2.new(0, 14, 0.5, 4)
+ikonaPrzesun.Size = UDim2.fromOffset(20, 20)
+ikonaPrzesun.Text = "✥"
+ikonaPrzesun.TextSize = 20
+ikonaPrzesun.TextColor3 = ZLOTY
+ikonaPrzesun.TextTransparency = 0.15
+ikonaPrzesun.ZIndex = 9
+ikonaPrzesun.Parent = uchwyt
+do
+	local s = Instance.new("UIStroke")
+	s.Thickness = 1.5
+	s.Color = CIEMNY
+	s.Parent = ikonaPrzesun
+end
 
 -- róg do zmiany wielkości okna (prawy dół)
 local rog = Instance.new("TextButton")
 rog.Name = "ZmianaRozmiaru"
 rog.AnchorPoint = Vector2.new(1, 1)
-rog.Position = UDim2.new(1, 0, 1, 0)
-rog.Size = UDim2.fromOffset(24, 24)
-rog.BackgroundTransparency = 1
+rog.Position = UDim2.new(1, -4, 1, -4)
+rog.Size = UDim2.fromOffset(26, 26)
+rog.BackgroundColor3 = Color3.fromRGB(28, 22, 16)
+rog.BackgroundTransparency = 0.1
 rog.AutoButtonColor = false
 rog.Text = "◢"
-rog.TextSize = 20
+rog.TextSize = 18
 rog.TextColor3 = ZLOTY
-rog.TextTransparency = 0.2
 rog.ZIndex = 12
 rog.Parent = win
+do
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 5)
+	c.Parent = rog
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Color = ZLOTY
+	s.Thickness = 1.5
+	s.Transparency = 0.3
+	s.Parent = rog
+end
+
+-- podpowiedź nad paskiem / rogiem po najechaniu myszą + kursor systemowy
+local podpowiedzOkna = Instance.new("TextLabel")
+podpowiedzOkna.Name = "PodpowiedzOkna"
+podpowiedzOkna.BackgroundColor3 = Color3.fromRGB(20, 16, 12)
+podpowiedzOkna.BackgroundTransparency = 0.15
+podpowiedzOkna.AutomaticSize = Enum.AutomaticSize.X
+podpowiedzOkna.Size = UDim2.fromOffset(0, 20)
+podpowiedzOkna.FontFace = CZCIONKA
+podpowiedzOkna.TextSize = 12
+podpowiedzOkna.TextColor3 = ZLOTY
+podpowiedzOkna.ZIndex = 30
+podpowiedzOkna.Visible = false
+podpowiedzOkna.Parent = win
+do
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 4)
+	c.Parent = podpowiedzOkna
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft, p.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+	p.Parent = podpowiedzOkna
+end
+
+local najechane = nil -- "przesun" / "rozmiar" / nil
+local kursorPrzed = nil
+local function ustawKursor(tryb)
+	local ikona = tryb == "przesun" and "rbxasset://SystemCursors/SizeAll"
+		or tryb == "rozmiar" and "rbxasset://SystemCursors/SizeNWSE" or nil
+	if ikona then
+		if kursorPrzed == nil then kursorPrzed = UIS.MouseIcon end
+		UIS.MouseIcon = ikona
+	elseif kursorPrzed ~= nil then
+		UIS.MouseIcon = kursorPrzed
+		kursorPrzed = nil
+	end
+end
+local function podswietl(tryb)
+	uchwyt.BackgroundTransparency = tryb == "przesun" and 0.85 or 1
+	ikonaPrzesun.TextTransparency = tryb == "przesun" and 0 or 0.15
+	rog.BackgroundColor3 = tryb == "rozmiar" and Color3.fromRGB(70, 56, 34) or Color3.fromRGB(28, 22, 16)
+	if tryb == "przesun" then
+		podpowiedzOkna.Text = "Przeciągnij: przesuń okno · 2× klik: domyślnie"
+		podpowiedzOkna.AnchorPoint = Vector2.new(0, 1)
+		podpowiedzOkna.Position = UDim2.new(0, 10, 0, -10)
+	elseif tryb == "rozmiar" then
+		podpowiedzOkna.Text = "Przeciągnij: zmień wielkość"
+		podpowiedzOkna.AnchorPoint = Vector2.new(1, 0)
+		podpowiedzOkna.Position = UDim2.new(1, 0, 1, 6)
+	end
+	podpowiedzOkna.Visible = tryb ~= nil
+	ustawKursor(tryb)
+end
 
 local przyciskPlus = przycisk("Plus", "+", 1)
 local przyciskMinus = przycisk("Minus", "−", 2)
@@ -663,6 +753,16 @@ local function zacznijChwyt(tryb)
 end
 uchwyt.InputBegan:Connect(zacznijChwyt("przesun"))
 rog.InputBegan:Connect(zacznijChwyt("rozmiar"))
+for tryb, przycisk in { przesun = uchwyt, rozmiar = rog } do
+	przycisk.MouseEnter:Connect(function()
+		najechane = tryb
+		if not chwyt then podswietl(tryb) end
+	end)
+	przycisk.MouseLeave:Connect(function()
+		if najechane == tryb then najechane = nil end
+		if not chwyt then podswietl(nil) end
+	end)
+end
 
 UIS.InputChanged:Connect(function(input)
 	if not chwyt then return end
@@ -686,6 +786,7 @@ UIS.InputEnded:Connect(function(input)
 	if input == chwyt.input or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		local ruszone = chwyt.ruszone
 		chwyt = nil
+		podswietl(najechane)
 		if ruszone then zapiszUklad() end
 	end
 end)
@@ -754,6 +855,8 @@ Players.PlayerRemoving:Connect(function() task.defer(zbudujLegende) end)
 local function ustawOtwarte(otwarte)
 	win.Visible = otwarte
 	przeciaganie, szczypanie, chwyt = nil, nil, nil
+	najechane = nil
+	podswietl(nil)
 	podpowiedz.Visible = false
 	if otwarte then
 		sprawdzLokacje()

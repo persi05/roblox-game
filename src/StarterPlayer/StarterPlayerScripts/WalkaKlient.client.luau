@@ -118,7 +118,8 @@ local function ciach()
 	if smuga then
 		smuga.Enabled = true
 		task.delay(dane.czas * 0.85, function()
-			if koniecCiosu == teraz + dane.czas then smuga.Enabled = false end
+			-- gaś, chyba że w międzyczasie zaczął się następny cios (przerwanie przewrotem też gasi)
+			if koniecCiosu <= teraz + dane.czas then smuga.Enabled = false end
 		end)
 	end
 	ch:SetAttribute("MnoznikRuchu", K.SPOWOLNIENIE_ATAK)
