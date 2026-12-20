@@ -28,10 +28,11 @@ K.OBRAZENIA_RZADKOSC = {
 
 ---------------------------------------------------------------- atak gracza
 -- kolejne ciosy serii (combo); po ostatnim wraca do pierwszego
+-- zasieg = promień (studs), kat = szerokość wycinka przed postacią; gracz widzi go jako zielone pole
 K.COMBO = {
-	{ anim = "Cios1", mnoznik = 1.0, zasieg = 10, kat = 75, trafienie = 0.18, czas = 0.42 },
-	{ anim = "Cios2", mnoznik = 1.1, zasieg = 10, kat = 75, trafienie = 0.18, czas = 0.42 },
-	{ anim = "Cios3", mnoznik = 1.8, zasieg = 11, kat = 100, trafienie = 0.30, czas = 0.65 },
+	{ anim = "Cios1", mnoznik = 1.0, zasieg = 10, kat = 120, trafienie = 0.18, czas = 0.42 },
+	{ anim = "Cios2", mnoznik = 1.1, zasieg = 10, kat = 120, trafienie = 0.18, czas = 0.42 },
+	{ anim = "Cios3", mnoznik = 1.8, zasieg = 11, kat = 160, trafienie = 0.30, czas = 0.65 },
 }
 K.COMBO_OKNO = 0.7        -- tyle sekund po ciosie można kontynuować serię
 K.SPOWOLNIENIE_ATAK = 0.85 -- prędkość ruchu w trakcie ciosu (mnożnik); w biegu tniemy prawie bez zwalniania
@@ -44,6 +45,9 @@ K.UNIK_DYSTANS = 20
 K.UNIK_CZAS = 0.45        -- czas trwania przewrotu
 K.UNIK_NIETYKALNOSC = 0.45 -- tyle sekund nie dostajesz obrażeń
 K.UNIK_ODNOWIENIE = 1.4
+K.UNIK_MAX_NACHYLENIE = 25 -- stopnie: na bardziej stromym podłożu przewrót się nie zaczyna / urywa
+K.UNIK_MAX_STOPIEN = 1     -- o tyle studów podłoże przed postacią może być wyżej (wyżej = skała, stop)
+K.UNIK_MAX_SPADEK = 2.5    -- o tyle może być niżej (niżej = krawędź, stop zamiast lotu)
 
 ---------------------------------------------------------------- wrogowie
 -- domyślne statystyki dla modeli z tagiem (atrybuty na modelu je nadpisują)
@@ -57,7 +61,7 @@ K.WROGOWIE = {
 		Poziom = 2,
 		StrefaZasieg = 12,  -- czerwone pole = wycinek koła przed potworem: promień od środka potwora
 		StrefaKat = 100,    -- szerokość wycinka w stopniach (90 = ćwiartka, 180 = półkole)
-		Uderzenie = 0.48,   -- po ilu sekundach od początku ataku spada cios
+		Uderzenie = 0.58,   -- po ilu sekundach od początku ataku spada cios (było 0.48, atak wydłużony o 20%)
 	},
 }
 

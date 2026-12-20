@@ -112,6 +112,15 @@ local function ciach()
 	local wRuchu = hum and hum.MoveDirection.Magnitude > 0.1
 	zagraj(wRuchu and (dane.anim .. "G") or dane.anim, dane.czas)
 	atakEv:FireServer(krok)
+	-- smuga za mieczem od razu u siebie (serwer włącza ją wszystkim, patrz SmugaMiecza)
+	local bron = ch:FindFirstChildOfClass("Tool")
+	local smuga = bron and bron:FindFirstChild("Handle") and bron.Handle:FindFirstChild("SmugaCiosu")
+	if smuga then
+		smuga.Enabled = true
+		task.delay(dane.czas * 0.85, function()
+			if koniecCiosu == teraz + dane.czas then smuga.Enabled = false end
+		end)
+	end
 	ch:SetAttribute("MnoznikRuchu", K.SPOWOLNIENIE_ATAK)
 	local moj = koniecCiosu
 	task.delay(dane.czas, function()
@@ -133,17 +142,42 @@ end)
 ---------------------------------------------------------------- unik
 local unikGotowy = 0
 
+-- przewrót tylko po płaskim: bez tego postać wjeżdżała z rozpędu na skały i wylatywała w górę
+local promien = RaycastParams.new()
+promien.FilterType = Enum.RaycastFilterType.Exclude
+promien.IgnoreWater = true
+local MIN_NORMALNA = math.cos(math.rad(K.UNIK_MAX_NACHYLENIE or 25))
+local MAX_STOPIEN = K.UNIK_MAX_STOPIEN or 1
+local MAX_SPADEK = K.UNIK_MAX_SPADEK or 2.5
+
+-- czy da się turlać z miejsca, gdzie stoi postać, o `dalej` studów w kierunku `dir`
+local function plasko(ch, hum, dir, dalej)
+	local root = hum.RootPart
+	promien.FilterDescendantsInstances = { ch }
+	local pos = root.Position
+	local doStop = hum.HipHeight + root.Size.Y / 2
+	-- ściana / skała na wysokości tułowia
+	local sciana = workspace:Raycast(pos, dir * (dalej + 1), promien)
+	if sciana and sciana.Normal.Y < MIN_NORMALNA then return false end
+	-- podłoże pod postacią
+	-- (z zapasem, bo w trakcie przewrotu postać lekko podskakuje)
+	local pod = workspace:Raycast(pos, Vector3.new(0, -(doStop + 3), 0), promien)
+	if not pod or pod.Normal.Y < MIN_NORMALNA then return false end
+	local stopy = pod.Position.Y
+	-- podłoże przed postacią: nie wyżej niż stopień, nie niżej niż krawędź, nie stromo
+	local start = Vector3.new(pos.X, stopy + MAX_STOPIEN + 1, pos.Z) + dir * dalej
+	local przed = workspace:Raycast(start, Vector3.new(0, -(MAX_STOPIEN + 1 + MAX_SPADEK + 0.5), 0), promien)
+	if not przed or przed.Normal.Y < MIN_NORMALNA then return false end
+	local roznica = przed.Position.Y - stopy
+	return roznica <= MAX_STOPIEN and roznica >= -MAX_SPADEK
+end
+
 local function unik()
 	local ch, hum = zywy()
 	if not ch then return end
 	local teraz = os.clock()
 	if teraz < unikGotowy or hum.Sit then return end
-	unikGotowy = teraz + K.UNIK_ODNOWIENIE
-	player:SetAttribute("UnikGotowyO", unikGotowy) -- dla paska (lokalnie)
-	unikDo = teraz + K.UNIK_CZAS
-	koniecCiosu = 0
-	kolejka = false
-	ch:SetAttribute("MnoznikRuchu", nil)
+	if hum.FloorMaterial == Enum.Material.Air then return end -- nie w powietrzu
 
 	local root = hum.RootPart
 	-- kierunek: S = do tyłu, sam A/D = w bok, inaczej do przodu
@@ -158,6 +192,15 @@ local function unik()
 		dir = prawo * math.sign(s.X)
 		anim = s.X > 0 and "PrzewrotPrawo" or "PrzewrotLewo"
 	end
+	-- teren za stromy / skała tuż obok: przewrotu nie ma (i odnowienie się nie zużywa)
+	if not plasko(ch, hum, dir, 3) then return end
+
+	unikGotowy = teraz + K.UNIK_ODNOWIENIE
+	player:SetAttribute("UnikGotowyO", unikGotowy) -- dla paska (lokalnie)
+	unikDo = teraz + K.UNIK_CZAS
+	koniecCiosu = 0
+	kolejka = false
+	ch:SetAttribute("MnoznikRuchu", nil)
 
 	unikEv:FireServer()
 	ch:SetAttribute("Unik", true)
@@ -173,17 +216,38 @@ local function unik()
 	lv.ForceLimitsEnabled = true
 	lv.ForceLimitMode = Enum.ForceLimitMode.PerAxis
 	lv.MaxAxesForce = Vector3.new(1e6, 0, 1e6)
-	lv.VectorVelocity = dir * (K.UNIK_DYSTANS / K.UNIK_CZAS)
+	local predkosc = K.UNIK_DYSTANS / K.UNIK_CZAS
+	lv.VectorVelocity = dir * predkosc
 	lv.Parent = root
+
+	-- wyhamuj odskok i nie zostawiaj prędkości w górę (to ona wyrzucała postać w powietrze)
+	local function wyhamuj()
+		if root.Parent then
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.2, math.min(v.Y, 0), v.Z * 0.2)
+		end
+	end
+
+	-- w trakcie: przed skałą, stromizną albo krawędzią przewrót się urywa
+	local pilnuj
+	pilnuj = RunService.Heartbeat:Connect(function(dt)
+		if not lv.Parent or not root.Parent then pilnuj:Disconnect() return end
+		local v = root.AssemblyLinearVelocity
+		if v.Y > 2 then root.AssemblyLinearVelocity = Vector3.new(v.X, 2, v.Z) end
+		if not plasko(ch, hum, dir, predkosc * dt + 1.5) then
+			pilnuj:Disconnect()
+			lv:Destroy()
+			wyhamuj()
+		end
+	end)
+
 	task.delay(K.UNIK_CZAS, function()
+		pilnuj:Disconnect()
+		local jeszcze = lv.Parent ~= nil
 		lv:Destroy()
 		att:Destroy()
 		if ch.Parent then ch:SetAttribute("Unik", nil) end
-		-- wyhamuj po odskoku
-		if root.Parent then
-			local v = root.AssemblyLinearVelocity
-			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.2, v.Y, v.Z * 0.2)
-		end
+		if jeszcze then wyhamuj() end
 	end)
 end
 

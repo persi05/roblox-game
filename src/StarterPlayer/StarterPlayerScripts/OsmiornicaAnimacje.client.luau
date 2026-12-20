@@ -4,7 +4,7 @@ local AS=game:GetService("AssetService")
 local RunService=game:GetService("RunService")
 
 local UP=Vector3.yAxis
-local MAX_DIST=260
+local MAX_DIST=160
 local SIGMA=16 -- szerokość wpływu macki w stopniach
 
 local function smooth(a,b,v) local t=math.clamp((v-a)/(b-a),0,1) return t*t*(3-2*t) end
@@ -81,7 +81,9 @@ local function build(model)
 end
 
 -- parametry pozy dla danej chwili
+local ATAK_WYDLUZENIE=1.2 -- animacja ataku 20% wolniej (zgrane z Konfig Uderzenie i ATTACK_LEN w AI)
 local function pose(rig,state,st,t)
+	if state=="Atak" then st=st/ATAK_WYDLUZENIE end
 	local chains=rig.chains
 	local lifts,sways={}, {}
 	local head={scale=Vector3.one,rot=CFrame.identity} local body={off=Vector3.zero,rot=CFrame.identity}
@@ -162,7 +164,9 @@ local function animate(rig,state,st,t)
 		end
 		if w.wt>0 then
 			local acc=Vector3.zero
-			for _,f in ipairs(w.infl) do
+			local infl=w.infl
+			for m=1,#infl do
+				local f=infl[m]
 				local c=chains[f.k] local q=Q[f.k] local a=A[f.k]
 				local j=f.seg
 				local p0=q[j]+a[j]:VectorToWorldSpace(v-c.P[j])
@@ -180,21 +184,41 @@ for _,m in ipairs(CS:GetTagged("Osmiornica")) do track(m) end
 CS:GetInstanceAddedSignal("Osmiornica"):Connect(track)
 CS:GetInstanceRemovedSignal("Osmiornica"):Connect(function(m) rigs[m]=nil end)
 
-local acc=0
-RunService.RenderStepped:Connect(function(dt)
-	acc+=dt
-	if acc<1/40 then return end
-	acc=0
+-- Siatka jest wyginana na procesorze (każdy wierzchołek osobno), więc liczymy ją oszczędnie:
+-- blisko ~30 razy/s, dalej coraz rzadziej, poza ekranem i dalej niż MAX_DIST wcale,
+-- a w jednej klatce najwyżej BUDZET_MS milisekund (reszta czeka do następnej, najpierw najbardziej spóźnione).
+local BUDZET_MS=4
+local function odstep(d)
+	if d<35 then return 1/30 elseif d<80 then return 1/15 else return 1/8 end
+end
+RunService.RenderStepped:Connect(function()
 	local cam=workspace.CurrentCamera
+	local camPos=cam.CFrame.Position
+	local ekran=cam.ViewportSize
 	local t=os.clock()
 	local now=workspace:GetServerTimeNow()
+	local kolejka={}
 	for model,rig in pairs(rigs) do
 		if rig and model.Parent and rig.mp.Parent then
-			if (rig.mp.Position-cam.CFrame.Position).Magnitude<MAX_DIST then
-				local state=model:GetAttribute("Stan") or "Idle"
-				local st=now-(model:GetAttribute("StanStart") or 0)
-				animate(rig,state,st,t)
+			local pos=rig.mp.Position
+			local d=(pos-camPos).Magnitude
+			if d<MAX_DIST and t>=rig.last+odstep(d) then
+				local v=cam:WorldToViewportPoint(pos)
+				local widac=v.Z>0 and v.X>-250 and v.Y>-250 and v.X<ekran.X+250 and v.Y<ekran.Y+250
+				if widac or d<15 then
+					table.insert(kolejka,{model=model,rig=rig,spoznienie=t-rig.last})
+				end
 			end
 		end
+	end
+	if #kolejka==0 then return end
+	table.sort(kolejka,function(a,b) return a.spoznienie>b.spoznienie end)
+	local koniec=os.clock()+BUDZET_MS/1000
+	for n,e in ipairs(kolejka) do
+		if n>1 and os.clock()>koniec then break end
+		e.rig.last=t
+		local state=e.model:GetAttribute("Stan") or "Idle"
+		local st=now-(e.model:GetAttribute("StanStart") or 0)
+		animate(e.rig,state,st,t)
 	end
 end)

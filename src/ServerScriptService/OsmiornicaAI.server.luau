@@ -7,7 +7,7 @@ local AGGRO=38         -- zasięg wykrycia gracza
 local LEASH=70         -- dalej od domu = wraca
 local ATTACK_R=11      -- zasięg ataku
 local ATTACK_CD=2.4
-local ATTACK_LEN=1.1
+local ATTACK_LEN=1.32  -- było 1.1, atak wydłużony o 20%
 local SPEED_WALK=6
 local SPEED_CHASE=11
 
