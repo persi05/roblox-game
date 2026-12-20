@@ -7,13 +7,14 @@ Gra powstaje w Roblox Studio w place'u **gdsag** (placeId `123733079400600`). To
 ## Funkcje
 
 - sterowanie względem postaci (W/S, A/D obrót), bieg pod Shiftem, kamera za plecami z rozglądaniem się prawym przyciskiem myszy,
-- tryb walki (lewy Ctrl): seria ciosów mieczem pod LPM, unik pod Q, krytyki i rozrzut obrażeń,
+- tryb walki (lewy Ctrl): seria ciosów mieczem pod LPM ze smugą za ostrzem, unik pod Q (tylko po płaskim), krytyki i rozrzut obrażeń,
 - poziomy i doświadczenie zapisywane między sesjami,
 - wrogowie z atakami obszarowymi (czerwone pole przed atakiem), w tym ośmiornica z animowanymi mackami,
 - łup w sakiewkach, które może otworzyć tylko zabójca,
-- ekwipunek: pasek podręczny (10 slotów), plecak 6×9 z przedmiotami na kilka kratek, slot broni i zbroi,
+- ekwipunek: pasek podręczny (10 slotów), plecak 6×9 z przedmiotami na kilka kratek, slot broni i zbroi, slot wolnej ręki pod mieczem (np. zwój widoczny w lewej ręce),
 - skrzynie i osobista skrytka depozytowa zapisywana między sesjami,
-- mapa lokacji pod Tabem, oświetlenie zależne od mapy, teleporty.
+- mapa lokacji pod Tabem (znaczniki, zoom, okno do przesuwania i zmiany wielkości), oświetlenie zależne od mapy, teleporty,
+- NPC Kowal przy spawnie (na razie bez mechaniki ulepszania).
 
 ## Sterowanie
 
