@@ -49,9 +49,10 @@ local WYGLAD = {
 	Skrzynia = { kolor = Color3.fromRGB(176, 118, 52), ksztalt = "kwadrat", opis = "Skrzynia" },
 	Skrytka = { kolor = Color3.fromRGB(80, 140, 230), ksztalt = "kwadrat", opis = "Skrytka" },
 	Teleport = { kolor = Color3.fromRGB(120, 210, 255), ksztalt = "romb", opis = "Teleport" },
+	NPC = { kolor = Color3.fromRGB(235, 200, 110), ksztalt = "kolo", opis = "NPC" },
 	Miejsce = { kolor = Color3.fromRGB(235, 235, 235), ksztalt = "kolo", opis = "Miejsce" },
 }
-local KOLEJNOSC_LEGENDY = { "Skrzynia", "Skrytka", "Teleport", "Miejsce" }
+local KOLEJNOSC_LEGENDY = { "Skrzynia", "Skrytka", "Teleport", "NPC", "Miejsce" }
 
 ---------------------------------------------------------------- układ okna
 -- Tab domyślnie pokazuje listę graczy Robloxa – wyłączamy ją, Tab otwiera mapę
