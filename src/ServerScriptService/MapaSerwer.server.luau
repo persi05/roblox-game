@@ -107,7 +107,7 @@ do
 	local ok, ds = pcall(function() return DataStoreService:GetDataStore("UstawieniaMapy_v1") end)
 	if ok then ukladStore = ds end
 end
-local uklady, zmienione, ostatniUklad = {}, {}, {}
+local uklady, zmienione = {}, {}
 
 local function kluczUkladu(player) return "gracz_" .. player.UserId end
 
@@ -142,10 +142,9 @@ local function zapiszUklad(player)
 	if ok then zmienione[player] = nil else warn("Mapa: nie zapisano układu okna (" .. tostring(err) .. ")") end
 end
 
+-- bez limitu częstotliwości: to tylko wpis w pamięci (DataStore dopiero przy wyjściu),
+-- a limit gubił ostatnią zmianę (np. reset okna tuż po przesunięciu)
 ukladEv.OnServerEvent:Connect(function(player, dane)
-	local teraz = os.clock()
-	if ostatniUklad[player] and teraz - ostatniUklad[player] < 0.2 then return end
-	ostatniUklad[player] = teraz
 	dane = poprawny(dane)
 	if not dane then return end
 	uklady[player] = dane
@@ -156,7 +155,7 @@ Players.PlayerAdded:Connect(wczytajUklad)
 for _, p in Players:GetPlayers() do task.spawn(wczytajUklad, p) end
 Players.PlayerRemoving:Connect(function(player)
 	zapiszUklad(player)
-	uklady[player], zmienione[player], ostatniUklad[player] = nil, nil, nil
+	uklady[player], zmienione[player] = nil, nil
 end)
 game:BindToClose(function()
 	for _, p in Players:GetPlayers() do task.spawn(zapiszUklad, p) end

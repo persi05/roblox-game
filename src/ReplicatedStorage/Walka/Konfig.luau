@@ -28,7 +28,7 @@ K.OBRAZENIA_RZADKOSC = {
 
 ---------------------------------------------------------------- atak gracza
 -- kolejne ciosy serii (combo); po ostatnim wraca do pierwszego
--- zasieg = promień (studs), kat = szerokość wycinka przed postacią; gracz widzi go jako zielone pole
+-- zasieg = promień (studs), kat = szerokość wycinka przed postacią (trafienia liczy serwer)
 K.COMBO = {
 	{ anim = "Cios1", mnoznik = 1.0, zasieg = 10, kat = 120, trafienie = 0.18, czas = 0.42 },
 	{ anim = "Cios2", mnoznik = 1.1, zasieg = 10, kat = 120, trafienie = 0.18, czas = 0.42 },
