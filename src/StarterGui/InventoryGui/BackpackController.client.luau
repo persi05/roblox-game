@@ -147,11 +147,17 @@ end
 local function refreshArmor()
 	for name, ui in pairs(armorUi) do
 		local tool = Inv.armor[name]
-		if tool and Inv.owned(tool) and tool ~= Inv.dragging and tool.TextureId ~= "" then
-			ui.icon.Image = tool.TextureId
-			local sc = tool:GetAttribute("IconScale")
-			local k = 0.8 * (typeof(sc) == "number" and sc or 1)
-			ui.icon.Size = UDim2.fromScale(k, k)
+		if tool and Inv.owned(tool) and tool ~= Inv.dragging then
+			if tool.TextureId ~= "" then
+				ui.icon.Image = tool.TextureId
+				local sc = tool:GetAttribute("IconScale")
+				local k = 0.8 * (typeof(sc) == "number" and sc or 1)
+				ui.icon.Size = UDim2.fromScale(k, k)
+			else
+				-- przedmiot bez ikonki (np. testowy zwój): jasny placeholder + ramka rzadkości, żeby slot nie wyglądał na pusty
+				ui.icon.Image = ui.placeholder.Image
+				ui.icon.Size = ui.placeholder.Size
+			end
 			ui.icon.ImageColor3 = Color3.new(1, 1, 1)
 			ui.stroke.Color = RARITY_COLORS[tool:GetAttribute("Rzadkosc")] or BORDER
 			ui.stroke.Enabled = true
